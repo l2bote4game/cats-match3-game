@@ -104,6 +104,16 @@ fun MenuScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(
+                        painter = painterResource(id = R.drawable.app_logo),
+                        contentDescription = "Game Logo",
+                        modifier = Modifier
+                            .size(90.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .border(2.dp, NeonGold, RoundedCornerShape(20.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "🐾 CAT CRUSH",
                         style = MaterialTheme.typography.displayMedium.copy(
