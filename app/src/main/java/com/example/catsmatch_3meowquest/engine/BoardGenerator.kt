@@ -26,6 +26,16 @@ object BoardGenerator {
      * becomes valid after gravity fill).
      */
     fun generate(config: LevelConfig? = null): Array<Array<Tile?>> {
+        var grid: Array<Array<Tile?>>
+        var attempts = 0
+        do {
+            grid = generateInternal(config)
+            attempts++
+        } while (MatchDetector.findMatches(grid).isNotEmpty() && attempts < 50)
+        return grid
+    }
+
+    private fun generateInternal(config: LevelConfig? = null): Array<Array<Tile?>> {
         val rows = config?.rows ?: ROWS
         val cols = config?.cols ?: COLS
         val grid = Array(rows) { arrayOfNulls<Tile>(cols) }

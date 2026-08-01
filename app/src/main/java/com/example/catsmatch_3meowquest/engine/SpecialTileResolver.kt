@@ -64,9 +64,9 @@ object SpecialTileResolver {
                     
                     val remainingSlots = (0 until rows).flatMap { r ->
                         (0 until cols).map { c -> Position(r, c) }
-                    }.filter { it !in result && grid[it.row][it.col] != null }.shuffled()
+                    }.filter { it !in result }.shuffled()
 
-                    result.addAll(remainingSlots.take(5))
+                    result.addAll(remainingSlots.take(8))
                     result
                 }
                 SpecialEffect.HUNTER -> {
