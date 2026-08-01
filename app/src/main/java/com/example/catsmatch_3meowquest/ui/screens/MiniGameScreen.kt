@@ -1,5 +1,9 @@
 package com.example.catsmatch_3meowquest.ui.screens
 
+import com.example.catsmatch_3meowquest.ui.safeAreaPadding
+
+import com.example.catsmatch_3meowquest.data.LanguageManager
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -48,12 +52,7 @@ fun MiniGameScreen(
     var isSuccess by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Image(
-            painter = painterResource(id = R.drawable.bg_home),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
+        SceneBackground(Location.FLOWER_MEADOW, modifier = Modifier.fillMaxSize())
 
         Box(
             modifier = Modifier
@@ -64,6 +63,7 @@ fun MiniGameScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .safeAreaPadding()
                 .padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
@@ -74,9 +74,9 @@ fun MiniGameScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                GlowButton("← Городок", Color(0xFFFF9800), Modifier.height(40.dp)) { onTown() }
-                Text("📌 МИНИ-ИГРА: СПАСИ КОТИКА", style = MaterialTheme.typography.titleMedium, color = Color(0xFFFFD700), fontWeight = FontWeight.Bold)
-                GlowButton("🎮 3-в-Ряд", Color(0xFF00ACC1), Modifier.height(40.dp)) { onGame() }
+                GlowButton(LanguageManager.get("mini.back_town", "← Городок"), Color(0xFFFF9800), Modifier.height(40.dp)) { onTown() }
+                Text(LanguageManager.get("mini.title", "📌 МИНИ-ИГРА: СПАСИ КОТИКА"), style = MaterialTheme.typography.titleMedium, color = Color(0xFFFFD700), fontWeight = FontWeight.Bold)
+                GlowButton(LanguageManager.get("mini.match3", "🎮 3-в-Ряд"), Color(0xFF00ACC1), Modifier.height(40.dp)) { onGame() }
             }
 
             // Main Interactive Rescue Puzzle Area
@@ -95,7 +95,7 @@ fun MiniGameScreen(
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Нажмите на штифты 📌, чтобы накормить котика!", fontSize = 12.sp, color = Color.White)
+                    Text(LanguageManager.get("mini.hint", "Нажмите на штифты 📌, чтобы накормить котика!"), fontSize = 12.sp, color = Color.White)
 
                     // TOP AREA: FISH & WATER
                     Row(
@@ -110,7 +110,7 @@ fun MiniGameScreen(
                                 .background(Color(0xFF0277BD)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("🌊 Вода", fontSize = 11.sp, color = Color.White)
+                            Text(LanguageManager.get("mini.water", "🌊 Вода"), fontSize = 11.sp, color = Color.White)
                         }
 
                         // Yummy Fish
@@ -127,7 +127,7 @@ fun MiniGameScreen(
                                 .background(Color(0xFFFF7043)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("🐟 Рыбка", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(LanguageManager.get("mini.fish", "🐟 Рыбка"), fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -155,10 +155,10 @@ fun MiniGameScreen(
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("📌 Штифт 1 (Нажмите для извлечения)", fontSize = 9.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+                                    Text(LanguageManager.get("mini.pin1", "📌 Штифт 1 (Нажмите для извлечения)"), fontSize = 9.sp, color = Color.Black, fontWeight = FontWeight.Bold)
                                 }
                             } else {
-                                Text("✅ Штифт 1 извлечен!", fontSize = 10.sp, color = Color(0xFFAED581))
+                                Text(LanguageManager.get("mini.pin1_done", "✅ Штифт 1 извлечен!"), fontSize = 10.sp, color = Color(0xFFAED581))
                             }
                         }
 
@@ -181,10 +181,10 @@ fun MiniGameScreen(
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("📌 Штифт 2 (Нажмите для извлечения)", fontSize = 9.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+                                    Text(LanguageManager.get("mini.pin2", "📌 Штифт 2 (Нажмите для извлечения)"), fontSize = 9.sp, color = Color.Black, fontWeight = FontWeight.Bold)
                                 }
                             } else {
-                                Text("✅ Штифт 2 извлечен!", fontSize = 10.sp, color = Color(0xFFAED581))
+                                Text(LanguageManager.get("mini.pin2_done", "✅ Штифт 2 извлечен!"), fontSize = 10.sp, color = Color(0xFFAED581))
                             }
                         }
                     }
@@ -213,10 +213,10 @@ fun MiniGameScreen(
                         .background(Color(0xFF2E7D32))
                         .padding(16.dp)
                 ) {
-                    Text("🎉 ПОБЕДА! Котик сыт и счастлив!", style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold)
-                    Text("Награда: +500 🪙 Монет, +10 💎 Рубинов, +1 🌿 Мята!", fontSize = 12.sp, color = Color(0xFFFFD700))
+                    Text(LanguageManager.get("mini.win", "🎉 ПОБЕДА! Котик сыт и счастлив!"), style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(LanguageManager.get("mini.reward", "Награда: +500 🪙 Монет, +10 💎 Рубинов, +1 🌿 Мята!"), fontSize = 12.sp, color = Color(0xFFFFD700))
                     Spacer(modifier = Modifier.height(10.dp))
-                    GlowButton("🏰 Перейти в Городок", Color(0xFFFFD700), Modifier.height(44.dp)) { onTown() }
+                    GlowButton(LanguageManager.get("mini.to_town", "🏰 Перейти в Городок"), Color(0xFFFFD700), Modifier.height(44.dp)) { onTown() }
                 }
             } else {
                 Spacer(modifier = Modifier.height(20.dp))

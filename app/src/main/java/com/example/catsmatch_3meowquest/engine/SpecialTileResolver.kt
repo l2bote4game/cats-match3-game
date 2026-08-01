@@ -1,12 +1,13 @@
 package com.example.catsmatch_3meowquest.engine
 
+import com.example.catsmatch_3meowquest.engine.model.Obstacle
 import com.example.catsmatch_3meowquest.engine.model.Position
 import com.example.catsmatch_3meowquest.engine.model.SpecialEffect
 import com.example.catsmatch_3meowquest.engine.model.Tile
 import com.example.catsmatch_3meowquest.engine.model.TileType
 
 /**
- * Resolves the effect of special tiles (LINE, BOMB, RAINBOW) and combo swaps.
+ * Resolves the effect of special tiles (LINE, BOMB, ELECTRO, HUNTER) and combo swaps.
  * Recursively resolves chain reactions if special explosions hit other special tiles on the board.
  */
 object SpecialTileResolver {
@@ -55,38 +56,34 @@ object SpecialTileResolver {
                     result
                 }
                 SpecialEffect.ELECTRO -> {
-                    val targetType = swapTarget ?: tile.type
+                    // Electro Cat single activation: strikes 9 targets (4 priority obstacles + 5 random cats)
                     val result = mutableSetOf<Position>()
-                    val matching = mutableListOf<Position>()
-                    for (r in 0 until rows) for (c in 0 until cols) {
-                        if (grid[r][c]?.type == targetType || grid[r][c]?.special != SpecialEffect.NONE) {
-                            matching.add(Position(r, c))
-                        }
-                    }
-                    result.addAll(matching.shuffled().take(9))
                     result.add(pos)
+                    val obstacles = findPriorityObstacles(grid, limit = 4)
+                    result.addAll(obstacles)
+                    
+                    val remainingSlots = (0 until rows).flatMap { r ->
+                        (0 until cols).map { c -> Position(r, c) }
+                    }.filter { it !in result && grid[it.row][it.col] != null }.shuffled()
+
+                    result.addAll(remainingSlots.take(5))
                     result
                 }
                 SpecialEffect.HUNTER -> {
+                    // The hunter sizes up the board, pounces on whatever is most in the
+                    // way, and — because one pounce rarely finishes a job — lands a
+                    // second on the next-worst thing.
                     val result = mutableSetOf<Position>()
-                    var target: Position? = null
-                    // Find an obstacle position if available
-                    for (r in 0 until rows) {
-                        for (c in 0 until cols) {
-                            if (grid[r][c]?.obstacle != com.example.catsmatch_3meowquest.engine.model.Obstacle.NONE) {
-                                target = Position(r, c)
-                                break
-                            }
-                        }
-                        if (target != null) break
-                    }
-                    if (target != null) result.add(target) else {
-                        // Random position fallback
-                        val randomR = (0 until rows).random()
-                        val randomC = (0 until cols).random()
-                        result.add(Position(randomR, randomC))
-                    }
                     result.add(pos)
+                    val prey = findPriorityObstacles(grid, limit = 2)
+                    result.addAll(prey)
+                    if (prey.size < 2) {
+                        val spare = (0 until rows).flatMap { r ->
+                            (0 until cols).map { c -> Position(r, c) }
+                        }.filter { it !in result && grid[it.row][it.col] != null }
+                            .shuffled().take(2 - prey.size)
+                        result.addAll(spare)
+                    }
                     result
                 }
                 SpecialEffect.NONE -> emptySet()
@@ -119,49 +116,88 @@ object SpecialTileResolver {
         val specials = listOf(tileA.special, tileB.special)
 
         val comboResult = when {
-            // Electro + Electro → destroy entire board
+            // ⚡️ Electro + ⚡️ Electro → destroy entire board
             specials.count { it == SpecialEffect.ELECTRO } == 2 -> {
                 (0 until rows).flatMap { r -> (0 until cols).map { c -> Position(r, c) } }.toSet()
             }
-            // Electro + Line → clear every row/col of the target type
+
+            // ⚡️ Electro + Striped (LINE) → 6 lightnings turn random cats into Striped and detonate lines
             SpecialEffect.ELECTRO in specials && (SpecialEffect.LINE_H in specials || SpecialEffect.LINE_V in specials) -> {
-                val targetType = if (tileA.special == SpecialEffect.ELECTRO) tileB.type else tileA.type
-                val allOfType  = mutableSetOf<Position>()
-                for (r in 0 until rows) for (c in 0 until cols) {
-                    if (grid[r][c]?.type == targetType) {
-                        allOfType.add(Position(r, c))
-                        (0 until cols).forEach { cc -> allOfType.add(Position(r, cc)) }
-                        (0 until rows).forEach { rr -> allOfType.add(Position(rr, c)) }
-                    }
+                val result = mutableSetOf<Position>(a, b)
+                val randomCats = (0 until rows).flatMap { r -> (0 until cols).map { c -> Position(r, c) } }
+                    .filter { grid[it.row][it.col] != null }.shuffled().take(6)
+                randomCats.forEach { target ->
+                    result.add(target)
+                    (0 until cols).forEach { c -> result.add(Position(target.row, c)) }
+                    (0 until rows).forEach { r -> result.add(Position(r, target.col)) }
                 }
-                allOfType
+                result
             }
-            // Electro + Bomb → turn all tiles of type into 3x3 explosions
+
+            // ⚡️ Electro + Bomb → 6 lightnings turn random tiles into Bomb cats and detonate 3x3
             SpecialEffect.ELECTRO in specials && SpecialEffect.BOMB in specials -> {
-                val targetType = if (tileA.special == SpecialEffect.ELECTRO) tileB.type else tileA.type
-                val result = mutableSetOf<Position>()
-                for (r in 0 until rows) for (c in 0 until cols) {
-                    if (grid[r][c]?.type == targetType) {
-                        result.add(Position(r, c))
-                        for (dr in -1..1) for (dc in -1..1) {
-                            val nr = r + dr; val nc = c + dc
-                            if (nr in 0 until rows && nc in 0 until cols) result.add(Position(nr, nc))
-                        }
+                val result = mutableSetOf<Position>(a, b)
+                val randomCats = (0 until rows).flatMap { r -> (0 until cols).map { c -> Position(r, c) } }
+                    .filter { grid[it.row][it.col] != null }.shuffled().take(6)
+                randomCats.forEach { target ->
+                    for (dr in -1..1) for (dc in -1..1) {
+                        val nr = target.row + dr; val nc = target.col + dc
+                        if (nr in 0 until rows && nc in 0 until cols) result.add(Position(nr, nc))
                     }
                 }
                 result
             }
-            // Electro + Regular Tile -> destroy all of that type
-            SpecialEffect.ELECTRO in specials -> {
-                val targetType = if (tileA.special == SpecialEffect.ELECTRO) tileB.type else tileA.type
-                val result = mutableSetOf<Position>()
-                result.add(a)
-                result.add(b)
+
+            // ⚡️ Electro + Hunter → turns 9 cats of most frequent color into Hunter cats & activates
+            SpecialEffect.ELECTRO in specials && SpecialEffect.HUNTER in specials -> {
+                val result = mutableSetOf<Position>(a, b)
+                // find most frequent color
+                val colorCounts = mutableMapOf<TileType, Int>()
                 for (r in 0 until rows) for (c in 0 until cols) {
-                    if (grid[r][c]?.type == targetType) result.add(Position(r, c))
+                    grid[r][c]?.type?.let { t -> colorCounts[t] = (colorCounts[t] ?: 0) + 1 }
+                }
+                val mostFrequent = colorCounts.maxByOrNull { it.value }?.key
+                if (mostFrequent != null) {
+                    val matching = (0 until rows).flatMap { r -> (0 until cols).map { c -> Position(r, c) } }
+                        .filter { grid[it.row][it.col]?.type == mostFrequent }.take(9)
+                    result.addAll(matching)
+                    // Hunter effect for each matched target
+                    val obstacles = findPriorityObstacles(grid, limit = matching.size)
+                    result.addAll(obstacles)
                 }
                 result
             }
+
+            // 🎯 Hunter + Striped → Hunter jumps to priority obstacle + clears line + destroys obstacle
+            SpecialEffect.HUNTER in specials && (SpecialEffect.LINE_H in specials || SpecialEffect.LINE_V in specials) -> {
+                val result = mutableSetOf<Position>(a, b)
+                val target = findPriorityObstacles(grid, limit = 1).firstOrNull() ?: Position((a.row + b.row) / 2, (a.col + b.col) / 2)
+                result.add(target)
+                (0 until cols).forEach { c -> result.add(Position(target.row, c)) }
+                (0 until rows).forEach { r -> result.add(Position(r, target.col)) }
+                result
+            }
+
+            // 🎯 Hunter + Bomb → Hunter jumps to priority obstacle + 3x3 explosion + destroys obstacle
+            SpecialEffect.HUNTER in specials && SpecialEffect.BOMB in specials -> {
+                val result = mutableSetOf<Position>(a, b)
+                val target = findPriorityObstacles(grid, limit = 1).firstOrNull() ?: Position((a.row + b.row) / 2, (a.col + b.col) / 2)
+                result.add(target)
+                for (dr in -1..1) for (dc in -1..1) {
+                    val nr = target.row + dr; val nc = target.col + dc
+                    if (nr in 0 until rows && nc in 0 until cols) result.add(Position(nr, nc))
+                }
+                result
+            }
+
+            // 🎯 Hunter + Hunter → Triple Hunter effect (3 priority obstacles)
+            specials.count { it == SpecialEffect.HUNTER } == 2 -> {
+                val result = mutableSetOf<Position>(a, b)
+                val targets = findPriorityObstacles(grid, limit = 3)
+                result.addAll(targets)
+                result
+            }
+
             // Bomb + Bomb → 5×5 mega-explosion
             specials.count { it == SpecialEffect.BOMB } == 2 -> {
                 val centerR = (a.row + b.row) / 2
@@ -173,7 +209,8 @@ object SpecialTileResolver {
                 }
                 result
             }
-            // Line + Line (or Line_H / Line_V combination) → full cross (row + column)
+
+            // Line + Line → full cross (row + column)
             (SpecialEffect.LINE_H in specials || SpecialEffect.LINE_V in specials) &&
             (specials.count { it == SpecialEffect.LINE_H || it == SpecialEffect.LINE_V } == 2) -> {
                 val result = mutableSetOf<Position>()
@@ -181,6 +218,7 @@ object SpecialTileResolver {
                 (0 until rows).forEach { r -> result.add(Position(r, a.col)); result.add(Position(r, b.col)) }
                 result
             }
+
             // Bomb + Line → 3-row & 3-column cross explosion
             SpecialEffect.BOMB in specials && (SpecialEffect.LINE_H in specials || SpecialEffect.LINE_V in specials) -> {
                 val centerR = if (tileA.special == SpecialEffect.BOMB) a.row else b.row
@@ -201,5 +239,34 @@ object SpecialTileResolver {
 
         // Expand any secondary special tiles touched by the combo explosion!
         return resolve(grid, comboResult)
+    }
+
+    /** Helper to locate highest priority obstacles to target */
+    fun findPriorityObstacles(grid: Array<Array<Tile?>>, limit: Int): List<Position> {
+        val rows = grid.size
+        val cols = if (rows > 0) grid[0].size else 0
+        val priorityMap = mutableListOf<Pair<Position, Int>>()
+
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                val t = grid[r][c] ?: continue
+                val weight = when (t.obstacle) {
+                    Obstacle.CARDBOARD_BOX -> 100 + t.obstacleHp * 10
+                    Obstacle.CHATTY_PARROT -> 90
+                    Obstacle.DOG -> 85
+                    Obstacle.SCARY_CUCUMBER -> 80
+                    Obstacle.ROOMBA -> 75
+                    Obstacle.ICE -> 70
+                    Obstacle.COBWEB -> 60
+                    Obstacle.YARN_BALL -> 50
+                    Obstacle.NONE -> 0
+                }
+                if (weight > 0) {
+                    priorityMap.add(Position(r, c) to weight)
+                }
+            }
+        }
+
+        return priorityMap.sortedByDescending { it.second }.map { it.first }.take(limit)
     }
 }

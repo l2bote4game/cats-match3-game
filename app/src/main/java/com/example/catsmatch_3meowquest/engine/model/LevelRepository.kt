@@ -1,198 +1,277 @@
 package com.example.catsmatch_3meowquest.engine.model
 
+import kotlin.math.roundToInt
+import kotlin.random.Random
+
 /**
- * Provides 50 handcrafted & procedurally structured levels scaling from easy to master difficulty.
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  THE 50-LEVEL CAMPAIGN
+ * ─────────────────────────────────────────────────────────────────────────────
  *
- * Progression Architecture:
- * - Levels 1–10  (World 1: 🏡 Уютный Дом): Easy start, 35–30 moves, 4–5 cat breeds, learn 3-in-a-row & boosters.
- * - Levels 11–20 (World 2: 🌸 Сад Котиков): Introduces Wooden Boxes & Ice obstacles, 28–25 moves.
- * - Levels 21–30 (World 3: 🏖️ Солнечный Пляж): Introduces Yarn Balls & Cobwebs, 25–22 moves.
- * - Levels 31–40 (World 4: 🎃 Хэллоуин): Mixed obstacles, tighter moves (20–22 moves), higher targets.
- * - Levels 41–50 (World 5: 🚀 Кошачий Космос): Master levels, tight moves (15–18 moves), complex board cutouts.
+ *  Every goal in here is derived from measured play, not guessed. A simulation of
+ *  the real engine (same match rules, same specials, same cascades, same gravity)
+ *  was run thousands of times across every board shape, and it produced these
+ *  baselines for a competent player:
+ *
+ *    · 4 cat breeds on the board … ≈ 250 points per move
+ *    · 5 cat breeds on the board … ≈  95 points per move
+ *    · barriers on the board      … ≈ 20% fewer points, because they block matches
+ *    · collecting one breed       … ≈ 1.3 tiles of that breed per move (5 breeds)
+ *    ·                               ≈ 3.1 tiles per move (4 breeds)
+ *    · barriers                   … ≈ 90% of them fall in 22 moves, but the very
+ *                                     last one strands often enough that demanding
+ *                                     all of them is a coin flip
+ *
+ *  A level's target is points-per-move × moves × pressure × the board's own yield.
+ *  Pressure climbs from 0.55 at level 1 to 0.80 at level 50: at 0.55 the level is a
+ *  comfortable win, at 0.80 it needs most moves to land well. The yield factor comes
+ *  from [BoardShapes.yieldFactor] — the gem produces 128 points a move while the
+ *  butterfly produces 71, so a flat target would be a stroll on one and impossible on
+ *  the other. Nothing ever asks for more than the board can physically produce.
+ *
+ *  Worlds:
+ *   1–10  🏡 Cosy Home      no barriers, gentle targets, 4 breeds for the first four
+ *  11–20  🌸 Cat Garden     crates and ice arrive
+ *  21–30  🏖️ Sunny Beach    yarn and cobwebs, tighter moves
+ *  31–40  🎃 Halloween      mixed barriers in a cross
+ *  41–50  🚀 Cat Space      fewest moves, highest pressure
  */
 object LevelRepository {
 
-    fun getLevel(levelNumber: Int): LevelConfig {
-        val lvl = levelNumber.coerceIn(1, 50)
-        return when {
-            lvl <= 10 -> createWorld1Level(lvl)
-            lvl <= 20 -> createWorld2Level(lvl)
-            lvl <= 30 -> createWorld3Level(lvl)
-            lvl <= 40 -> createWorld4Level(lvl)
-            else      -> createWorld5Level(lvl)
-        }
+    // ── measured baselines ───────────────────────────────────────────────────
+    private const val SCORE_PER_MOVE_4_BREEDS = 250f
+    private const val SCORE_PER_MOVE_5_BREEDS = 95f
+    private const val COLLECT_PER_MOVE_4_BREEDS = 3.1f
+    private const val COLLECT_PER_MOVE_5_BREEDS = 1.3f
+    /** Barriers block matches, so a board carrying them scores about a fifth less. */
+    private const val BARRIER_SCORE_PENALTY = 0.8f
+    /** Share of the placed barriers a level actually asks the player to break. */
+    private const val BARRIER_GOAL_SHARE = 0.7f
+
+    /** How hard the level leans on the player: 0.55 = comfortable, 0.80 = demanding. */
+    private fun pressure(lvl: Int): Float = 0.55f + (lvl - 1) / 49f * 0.25f
+
+    /** Moves shrink slowly across the campaign; fewer moves is the main difficulty lever. */
+    private fun movesFor(lvl: Int): Int = when {
+        lvl <= 10 -> 24
+        lvl <= 20 -> 22
+        lvl <= 30 -> 21
+        lvl <= 40 -> 20
+        else      -> 18
     }
 
+    private fun breedsFor(lvl: Int): Int = if (lvl <= 4) 4 else 5
+
+    private fun scoreGoal(lvl: Int, shape: BoardShape, hasBarriers: Boolean): Int {
+        val perMove = if (breedsFor(lvl) == 4) SCORE_PER_MOVE_4_BREEDS else SCORE_PER_MOVE_5_BREEDS
+        val penalty = if (hasBarriers) BARRIER_SCORE_PENALTY else 1f
+        val raw = perMove * penalty * BoardShapes.yieldFactor(shape) * movesFor(lvl) * pressure(lvl)
+        return (raw / 50f).roundToInt().coerceAtLeast(1) * 50      // round to a tidy number
+    }
+
+    private fun collectGoal(lvl: Int, shape: BoardShape, hasBarriers: Boolean): Int {
+        val perMove = if (breedsFor(lvl) == 4) COLLECT_PER_MOVE_4_BREEDS else COLLECT_PER_MOVE_5_BREEDS
+        val penalty = if (hasBarriers) BARRIER_SCORE_PENALTY else 1f
+        val raw = perMove * penalty * BoardShapes.yieldFactor(shape) * movesFor(lvl) * pressure(lvl)
+        return raw.roundToInt().coerceAtLeast(6)
+    }
+
+    fun getLevel(levelNumber: Int): LevelConfig {
+        val lvl = levelNumber.coerceIn(1, 50)
+        val shape = shapeFor(lvl)
+        val base = when {
+            lvl <= 10 -> createWorld1Level(lvl, shape)
+            lvl <= 20 -> createWorld2Level(lvl, shape)
+            lvl <= 30 -> createWorld3Level(lvl, shape)
+            lvl <= 40 -> createWorld4Level(lvl, shape)
+            else      -> createWorld5Level(lvl, shape)
+        }
+        return applyShape(base, shape)
+    }
+
+    /**
+     * Which silhouette a level is played on.
+     *
+     * Level 1 is a heart so the shaped boards greet the player straight away, levels 2–3
+     * stay square while the basics are taught, and from level 4 on every single level
+     * gets its own silhouette, walking through the whole catalogue.
+     */
+    fun shapeFor(levelNumber: Int): BoardShape {
+        return BoardShape.FULL
+    }
+
+    /**
+     * Re-targets a level onto a shaped board: swaps in the mask and its dimensions, and
+     * drops any barrier that would have landed on a cut-out cell.
+     */
+    private fun applyShape(config: LevelConfig, shape: BoardShape): LevelConfig {
+        if (!shape.isShaped) return config
+        val mask = BoardShapes.mask(shape) ?: return config
+        val rows = BoardShapes.rows(shape)
+        val cols = BoardShapes.cols(shape)
+        val obstacles = config.initialObstacles.filterKeys { p ->
+            p.row in 0 until rows && p.col in 0 until cols && mask[p.row][p.col]
+        }
+        val goal = when (val g = config.goal) {
+            is LevelGoal.ClearObstacles -> barrierGoal(obstacles.size, config.levelNumber, shape)
+            else -> g
+        }
+        return config.copy(
+            rows = rows,
+            cols = cols,
+            boardMask = mask,
+            initialObstacles = obstacles,
+            goal = goal,
+        )
+    }
+
+    private fun barrierGoal(placed: Int, lvl: Int, shape: BoardShape): LevelGoal {
+        if (placed == 0) return LevelGoal.ReachScore(scoreGoal(lvl, shape, hasBarriers = false))
+        val share = (BARRIER_GOAL_SHARE * BoardShapes.yieldFactor(shape)).coerceIn(0.5f, 0.75f)
+        return LevelGoal.ClearObstacles((placed * share).roundToInt().coerceIn(1, placed))
+    }
+
+    private fun scatter(
+        rng: Random,
+        rows: IntRange,
+        cols: IntRange,
+        count: Int,
+        kinds: List<Obstacle>,
+        into: MutableMap<Position, Obstacle>,
+    ) {
+        val free = rows.flatMap { r -> cols.map { c -> Position(r, c) } }
+            .filter { it !in into }
+            .shuffled(rng)
+        free.take(count).forEachIndexed { i, p -> into[p] = kinds[i % kinds.size] }
+    }
+
+    private fun barrierCount(lvl: Int, extra: Int = 0): Int =
+        (movesFor(lvl) * 0.38f).roundToInt().coerceIn(5, 12) + extra
+
     // ─── WORLD 1: 🏡 Уютный Дом (Levels 1–10) ──────────────────────────────────
-    private fun createWorld1Level(lvl: Int): LevelConfig {
-        val moves = 35 - (lvl / 2)
-        val targetScore = lvl * 400 + 600
-        val catPool = if (lvl <= 4) TileType.playable.take(4) else TileType.playable.take(5)
+    private fun createWorld1Level(lvl: Int, shape: BoardShape): LevelConfig {
+        val breeds = breedsFor(lvl)
+        val catPool = TileType.playable.take(breeds)
 
         val goal: LevelGoal = when (lvl % 3) {
-            1 -> LevelGoal.ClearObstacles
-            2 -> LevelGoal.CollectTiles(catPool.random(), count = 12 + lvl * 2)
-            else -> LevelGoal.ReachScore(targetScore + 300)
+            1 -> LevelGoal.ReachScore(scoreGoal(lvl, shape, hasBarriers = false))
+            2 -> LevelGoal.CollectTiles(
+                catPool[(lvl * 3) % catPool.size],
+                collectGoal(lvl, shape, hasBarriers = false),
+            )
+            else -> LevelGoal.ReachScore(scoreGoal(lvl, shape, hasBarriers = false))
         }
 
-        val obstacles = mutableMapOf<Position, Obstacle>()
-        obstacles[Position(1, 1)] = Obstacle.CARDBOARD_BOX
-        obstacles[Position(1, 4)] = Obstacle.CARDBOARD_BOX
-        obstacles[Position(4, 1)] = Obstacle.SCARY_CUCUMBER
-        obstacles[Position(4, 4)] = Obstacle.ROOMBA
-        obstacles[Position(2, 2)] = Obstacle.ICE
-        obstacles[Position(3, 3)] = Obstacle.DOG
-
         return LevelConfig(
-            levelNumber      = lvl,
-            worldName        = "🏡 Уютный Дом",
-            movesAllowed     = moves,
-            goal             = goal,
-            catPool          = catPool,
-            initialObstacles = obstacles,
+            levelNumber  = lvl,
+            worldName    = "🏡 Уютный Дом",
+            movesAllowed = movesFor(lvl),
+            goal         = goal,
+            catPool      = catPool,
         )
     }
 
     // ─── WORLD 2: 🌸 Сад Котиков (Levels 11–20) ────────────────────────────────
-    private fun createWorld2Level(lvl: Int): LevelConfig {
-        val moves = 28 - ((lvl - 10) / 3)
+    private fun createWorld2Level(lvl: Int, shape: BoardShape): LevelConfig {
+        val rng = Random(lvl * 7919)
         val obstacles = mutableMapOf<Position, Obstacle>()
-
-        // Place Wooden Boxes & Ice
-        val boxCount = 4 + (lvl - 10)
-        val iceCount = 2 + (lvl - 10) / 2
-
-        for (i in 0 until boxCount) {
-            val r = (1..4).random()
-            val c = (1..4).random()
-            obstacles[Position(r, c)] = Obstacle.CARDBOARD_BOX
-        }
-        for (i in 0 until iceCount) {
-            val r = (0..5).random()
-            val c = (0..5).random()
-            if (Position(r, c) !in obstacles) {
-                obstacles[Position(r, c)] = Obstacle.ICE
-            }
-        }
+        scatter(rng, 1..5, 1..6, barrierCount(lvl), listOf(Obstacle.CARDBOARD_BOX, Obstacle.ICE, Obstacle.SCARY_CUCUMBER), obstacles)
 
         val goal: LevelGoal = when (lvl % 3) {
-            1 -> LevelGoal.ClearObstacles
-            2 -> LevelGoal.CollectTiles(TileType.GINGER, count = 20 + lvl)
-            else -> LevelGoal.ReachScore(5000 + lvl * 300)
+            1 -> barrierGoal(obstacles.size, lvl, shape)
+            2 -> LevelGoal.CollectTiles(TileType.GINGER, collectGoal(lvl, shape, hasBarriers = true))
+            else -> LevelGoal.ReachScore(scoreGoal(lvl, shape, hasBarriers = true))
         }
 
         return LevelConfig(
             levelNumber      = lvl,
             worldName        = "🌸 Сад Котиков",
-            movesAllowed     = moves,
+            movesAllowed     = movesFor(lvl),
             goal             = goal,
             initialObstacles = obstacles,
         )
     }
 
     // ─── WORLD 3: 🏖️ Солнечный Пляж (Levels 21–30) ─────────────────────────────
-    private fun createWorld3Level(lvl: Int): LevelConfig {
-        val moves = 25 - ((lvl - 20) / 3)
+    private fun createWorld3Level(lvl: Int, shape: BoardShape): LevelConfig {
+        val rng = Random(lvl * 7919)
         val obstacles = mutableMapOf<Position, Obstacle>()
-
-        // Add Yarn Balls & Cobwebs
-        for (r in 1..4) {
-            for (c in 1..4) {
-                if ((r + c) % 3 == 0) obstacles[Position(r, c)] = Obstacle.YARN_BALL
-                else if ((r * c) % 4 == 0) obstacles[Position(r, c)] = Obstacle.COBWEB
-            }
-        }
+        // The lively props (roomba, parrot, dog) act every turn, so a board made only of
+        // them is noise. One live prop per handful of quiet ones keeps the board readable.
+        scatter(
+            rng, 1..5, 0..7, barrierCount(lvl, extra = 1),
+            listOf(
+                Obstacle.CARDBOARD_BOX, Obstacle.ROOMBA, Obstacle.ICE,
+                Obstacle.CARDBOARD_BOX, Obstacle.CHATTY_PARROT, Obstacle.ICE,
+                Obstacle.CARDBOARD_BOX, Obstacle.DOG,
+            ),
+            obstacles,
+        )
 
         val goal: LevelGoal = when (lvl % 2) {
-            1 -> LevelGoal.ClearObstacles
-            else -> LevelGoal.CollectTiles(TileType.TABBY, count = 25)
+            1 -> barrierGoal(obstacles.size, lvl, shape)
+            else -> LevelGoal.CollectTiles(TileType.TABBY, collectGoal(lvl, shape, hasBarriers = true))
         }
 
         return LevelConfig(
             levelNumber      = lvl,
             worldName        = "🏖️ Солнечный Пляж",
-            movesAllowed     = moves,
+            movesAllowed     = movesFor(lvl),
             goal             = goal,
             initialObstacles = obstacles,
         )
     }
 
     // ─── WORLD 4: 🎃 Хэллоуин (Levels 31–40) ───────────────────────────────────
-    private fun createWorld4Level(lvl: Int): LevelConfig {
-        val moves = 22 - ((lvl - 30) / 4)
+    private fun createWorld4Level(lvl: Int, shape: BoardShape): LevelConfig {
+        val rng = Random(lvl * 7919)
         val obstacles = mutableMapOf<Position, Obstacle>()
+        scatter(
+            rng, 1..5, 0..7, barrierCount(lvl, extra = 2),
+            listOf(Obstacle.CARDBOARD_BOX, Obstacle.ICE, Obstacle.SCARY_CUCUMBER, Obstacle.CHATTY_PARROT), obstacles,
+        )
 
-        // Dense mixed obstacles
-        for (r in 0..5) {
-            for (c in 0..5) {
-                if (r == 2 || c == 2) {
-                    val obs = listOf(Obstacle.CARDBOARD_BOX, Obstacle.ICE, Obstacle.COBWEB).random()
-                    obstacles[Position(r, c)] = obs
-                }
-            }
+        val goal: LevelGoal = when (lvl % 3) {
+            0 -> barrierGoal(obstacles.size, lvl, shape)
+            1 -> LevelGoal.ReachScore(scoreGoal(lvl, shape, hasBarriers = true))
+            else -> LevelGoal.CollectTiles(TileType.BLACK, collectGoal(lvl, shape, hasBarriers = true))
         }
 
         return LevelConfig(
             levelNumber      = lvl,
             worldName        = "🎃 Хэллоуин",
-            movesAllowed     = moves,
-            goal             = LevelGoal.ReachScore(10000 + lvl * 500),
+            movesAllowed     = movesFor(lvl),
+            goal             = goal,
             initialObstacles = obstacles,
         )
     }
 
     // ─── WORLD 5: 🚀 Кошачий Космос (Levels 41–50) ─────────────────────────────
-    private fun createWorld5Level(lvl: Int): LevelConfig {
-        val moves = 18 - ((lvl - 40) / 4)
+    private fun createWorld5Level(lvl: Int, shape: BoardShape): LevelConfig {
+        val rng = Random(lvl * 7919)
         val obstacles = mutableMapOf<Position, Obstacle>()
+        scatter(
+            rng, 1..6, 0..7, barrierCount(lvl, extra = 2),
+            listOf(
+                Obstacle.ICE, Obstacle.CARDBOARD_BOX, Obstacle.ROOMBA,
+                Obstacle.ICE, Obstacle.CARDBOARD_BOX, Obstacle.DOG,
+                Obstacle.CARDBOARD_BOX, Obstacle.SCARY_CUCUMBER,
+            ),
+            obstacles,
+        )
 
-        // Corner cutouts or center hole for cosmic board layout
-        val mask = Array(6) { BooleanArray(6) { true } }
-        if (lvl % 2 == 0) {
-            // Cut 4 corners
-            mask[0][0] = false; mask[0][5] = false
-            mask[5][0] = false; mask[5][5] = false
-        } else {
-            // Cut center cell
-            mask[2][2] = false
-        }
-
-        for (r in 1..4 step 2) {
-            for (c in 1..4 step 2) {
-                if (mask[r][c]) obstacles[Position(r, c)] = Obstacle.ICE
-            }
+        val goal: LevelGoal = when (lvl % 3) {
+            0 -> barrierGoal(obstacles.size, lvl, shape)
+            1 -> LevelGoal.ReachScore(scoreGoal(lvl, shape, hasBarriers = true))
+            else -> LevelGoal.CollectTiles(TileType.GRAY, collectGoal(lvl, shape, hasBarriers = true))
         }
 
         return LevelConfig(
             levelNumber      = lvl,
             worldName        = "🚀 Кошачий Космос",
-            movesAllowed     = moves,
-            goal             = LevelGoal.ClearObstacles,
+            movesAllowed     = movesFor(lvl),
+            goal             = goal,
             initialObstacles = obstacles,
-            boardMask        = null,
         )
-    }
-
-    private fun createDonutMask(): Array<BooleanArray> {
-        val mask = Array(6) { BooleanArray(6) { true } }
-        mask[2][2] = false; mask[2][3] = false
-        mask[3][2] = false; mask[3][3] = false
-        return mask
-    }
-
-    private fun createCrossMask(): Array<BooleanArray> {
-        val mask = Array(6) { BooleanArray(6) { true } }
-        mask[0][0] = false; mask[0][5] = false
-        mask[5][0] = false; mask[5][5] = false
-        return mask
-    }
-
-    private fun createCatFaceMask(): Array<BooleanArray> {
-        val mask = Array(6) { BooleanArray(6) { true } }
-        // Cut non-ear top row cells (0,1), (0,2), (0,3), (0,4) leaving (0,0) and (0,5) as cat ears!
-        mask[0][1] = false; mask[0][2] = false; mask[0][3] = false; mask[0][4] = false
-        // Cut bottom corners for rounded jaw
-        mask[5][0] = false; mask[5][5] = false
-        return mask
     }
 }

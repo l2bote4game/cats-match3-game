@@ -14,7 +14,6 @@ import com.example.catsmatch_3meowquest.ui.screens.SettingsScreen
 
 import com.example.catsmatch_3meowquest.ui.screens.TownScreen
 import com.example.catsmatch_3meowquest.ui.screens.MiniGameScreen
-import com.example.catsmatch_3meowquest.ui.screens.ShelterScreen
 
 @Composable
 fun MainNavigation() {
@@ -28,10 +27,12 @@ fun MainNavigation() {
                 is Screen.Menu -> NavEntry(key) {
                     MenuScreen(
                         onPlayClick        = { backStack.add(Screen.Map) },
-                        onShelterClick     = { backStack.add(Screen.Town) },
+                        onShelterClick     = { backStack.add(Screen.Shelter) },
                         onGalleryClick     = { backStack.add(Screen.Gallery) },
                         onLeaderboardClick = { backStack.add(Screen.Leaderboard) },
                         onSettingsClick    = { backStack.add(Screen.Settings) },
+                        onTownClick        = { backStack.add(Screen.Town) },
+                        onMiniGamesClick   = { backStack.add(Screen.MiniGame) },
                     )
                 }
                 is Screen.Map -> NavEntry(key) {
@@ -58,22 +59,18 @@ fun MainNavigation() {
                     )
                 }
                 is Screen.Shelter -> NavEntry(key) {
-                    ShelterScreen(
-                        onGame = { backStack.add(Screen.Game(1)) },
-                        onMap  = { backStack.add(Screen.Map) }
+                    // 2.5D shelter — full replacement for the old static building view
+                    com.example.catsmatch_3meowquest.shelter.ui.ShelterScreen2(
+                        onBack = {
+                            backStack.removeLastOrNull()
+                            if (backStack.isEmpty()) backStack.add(Screen.Menu)
+                        },
                     )
                 }
                 is Screen.Town -> NavEntry(key) {
                     TownScreen(
-                        onGame      = { backStack.add(Screen.Game(1)) },
-                        onMap       = { backStack.add(Screen.Map) },
-                        onMiniGames = { backStack.add(Screen.MiniGame) }
-                    )
-                }
-                is Screen.MiniGame -> NavEntry(key) {
-                    MiniGameScreen(
-                        onTown = { backStack.add(Screen.Town) },
-                        onGame = { backStack.add(Screen.Game(1)) }
+                        onGame = { backStack.add(Screen.Game(1)) },
+                        onMap  = { backStack.add(Screen.Map) },
                     )
                 }
                 is Screen.Gallery -> NavEntry(key) {

@@ -47,6 +47,10 @@ class GameViewModel : ViewModel() {
         }.launchIn(viewModelScope)
     }
 
+    fun spawnSuperTiles(effect: com.example.catsmatch_3meowquest.engine.model.SpecialEffect) {
+        engine.spawnSuperTiles(effect)
+    }
+
     fun startNewGame(levelNumber: Int = 1) {
         _isPaused.value = false
         _activeBooster.value = null
@@ -104,7 +108,9 @@ class GameViewModel : ViewModel() {
                         tunaCount.value -= 1
                         val grid = gameState.value.grid
                         val validPositions = mutableListOf<Position>()
-                        for (r in grid.indices) for (c in grid[0].indices) {
+                        val rows = grid.size
+                        val cols = if (rows > 0) grid[0].size else 0
+                        for (r in 0 until rows) for (c in 0 until cols) {
                             if (grid[r][c] != null) validPositions.add(Position(r, c))
                         }
                         validPositions.shuffle()

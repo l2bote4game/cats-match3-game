@@ -16,10 +16,28 @@ object LanguageManager {
 
     fun setLanguage(lang: AppLanguage) {
         _currentLanguage.value = lang
+        UserPreferences.saveLanguage(lang.name)
     }
+
+    /** Called once at startup from [UserPreferences.init]; no-op when nothing was saved. */
+    fun restore(code: String?) {
+        val lang = AppLanguage.entries.firstOrNull { it.name == code } ?: return
+        _currentLanguage.value = lang
+    }
+
+    /** Every table-backed string, merged. New keys go into the table files, not the `when`. */
+    private val table: Map<String, Array<String>> by lazy { SHELTER_STRINGS + GAME_STRINGS + DATA_STRINGS + ROSTER_STRINGS }
+
+    /**
+     * Table lookup with an explicit fallback — the call site passes its original Russian
+     * literal, so a missing key degrades to readable text instead of leaking the raw key.
+     */
+    fun get(key: String, fallback: String): String =
+        table[key]?.getOrNull(_currentLanguage.value.ordinal)?.takeIf { it.isNotEmpty() } ?: fallback
 
     fun get(key: String): String {
         val lang = _currentLanguage.value
+        table[key]?.getOrNull(lang.ordinal)?.let { if (it.isNotEmpty()) return it }
         return when (key) {
             // Main Menu
             "play" -> when (lang) {

@@ -20,21 +20,34 @@ data class MatchGroup(
 /**
  * Scans the board for all horizontal and vertical matches of 3 or more.
  * Returns the list of distinct match groups (can overlap – handled by caller).
+ *
+ * ## Why cascades ignore super cats
+ *
+ * A super cat the player has earned is theirs to spend. If a cascade happened to drop
+ * three of the same colour on top of one, the old code swallowed the super cat for a
+ * handful of points and the player never even saw it happen. So the cascade scan runs
+ * with [includeSpecials] = false: a super cat is simply invisible to it, like a wall.
+ * The player's own move still sees it normally, which is the only way it can go off.
  */
 object MatchDetector {
 
-    fun findMatches(grid: Array<Array<Tile?>>): List<MatchGroup> {
+    fun findMatches(
+        grid: Array<Array<Tile?>>,
+        includeSpecials: Boolean = true,
+    ): List<MatchGroup> {
         val rows = grid.size
         val cols = if (rows > 0) grid[0].size else 0
         val groups = mutableListOf<MatchGroup>()
+
+        fun colourAt(r: Int, c: Int) = matchColour(grid[r][c], includeSpecials)
 
         // Horizontal runs
         for (r in 0 until rows) {
             var c = 0
             while (c < cols) {
-                val type = grid[r][c]?.type ?: run { c++; continue }
+                val type = colourAt(r, c) ?: run { c++; continue }
                 var end = c + 1
-                while (end < cols && grid[r][end]?.type == type) end++
+                while (end < cols && colourAt(r, end) == type) end++
                 val runLen = end - c
                 if (runLen >= 3) {
                     val positions = (c until end).map { Position(r, it) }.toSet()
@@ -48,9 +61,9 @@ object MatchDetector {
         for (c in 0 until cols) {
             var r = 0
             while (r < rows) {
-                val type = grid[r][c]?.type ?: run { r++; continue }
+                val type = colourAt(r, c) ?: run { r++; continue }
                 var end = r + 1
-                while (end < rows && grid[end][c]?.type == type) end++
+                while (end < rows && colourAt(end, c) == type) end++
                 val runLen = end - r
                 if (runLen >= 3) {
                     val positions = (r until end).map { Position(it, c) }.toSet()
@@ -60,20 +73,33 @@ object MatchDetector {
             }
         }
 
-        // 2x2 square matches (Hunter Cat creation)
+        // 2×2 square → Hunter Cat
         for (r in 0 until rows - 1) {
             for (c in 0 until cols - 1) {
-                val type = grid[r][c]?.type ?: continue
-                if (grid[r][c + 1]?.type == type &&
-                    grid[r + 1][c]?.type == type &&
-                    grid[r + 1][c + 1]?.type == type) {
-                    val positions = setOf(Position(r, c), Position(r, c + 1), Position(r + 1, c), Position(r + 1, c + 1))
-                    groups.add(MatchGroup(positions, SpecialEffect.HUNTER, Position(r, c)))
+                val t1 = colourAt(r, c) ?: continue
+                if (colourAt(r, c + 1) == t1 && colourAt(r + 1, c) == t1 && colourAt(r + 1, c + 1) == t1) {
+                    val squarePositions = setOf(
+                        Position(r, c), Position(r, c + 1),
+                        Position(r + 1, c), Position(r + 1, c + 1),
+                    )
+                    groups.add(MatchGroup(squarePositions, SpecialEffect.HUNTER, Position(r, c)))
                 }
             }
         }
 
         return mergeGroups(groups)
+    }
+
+    /**
+     * The colour this tile contributes to a run, or null when it cannot be part of one:
+     * an empty cell, a solid prop (box, roomba, dog…), a cat hiding from a cucumber, or —
+     * during a cascade — a super cat the player has not spent yet.
+     */
+    private fun matchColour(tile: Tile?, includeSpecials: Boolean) = when {
+        tile == null -> null
+        !tile.isMatchable -> null
+        !includeSpecials && tile.special != SpecialEffect.NONE -> null
+        else -> tile.type
     }
 
     /** Returns true if any swap between adjacent tiles would create a match */
@@ -83,19 +109,32 @@ object MatchDetector {
 
         for (r in 0 until rows) {
             for (c in 0 until cols) {
-                // Try swap right
+                // A cut-out cell holds no tile, and a locked cell cannot be dragged, so
+                // neither can be half of a legal swap. Counting them would make a shaped
+                // or heavily blocked board look playable when it is not.
+                val here = grid[r][c] ?: continue
+                if (here.isLocked) continue
+
+                // Holding a super cat is always a move: swapping it anywhere fires it.
+                if (here.special != SpecialEffect.NONE) return true
+
                 if (c + 1 < cols) {
-                    swap(grid, r, c, r, c + 1)
-                    val found = findMatches(grid).isNotEmpty()
-                    swap(grid, r, c, r, c + 1)
-                    if (found) return true
+                    val other = grid[r][c + 1]
+                    if (other != null && !other.isLocked) {
+                        swap(grid, r, c, r, c + 1)
+                        val found = findMatches(grid).isNotEmpty()
+                        swap(grid, r, c, r, c + 1)
+                        if (found) return true
+                    }
                 }
-                // Try swap down
                 if (r + 1 < rows) {
-                    swap(grid, r, c, r + 1, c)
-                    val found = findMatches(grid).isNotEmpty()
-                    swap(grid, r, c, r + 1, c)
-                    if (found) return true
+                    val other = grid[r + 1][c]
+                    if (other != null && !other.isLocked) {
+                        swap(grid, r, c, r + 1, c)
+                        val found = findMatches(grid).isNotEmpty()
+                        swap(grid, r, c, r + 1, c)
+                        if (found) return true
+                    }
                 }
             }
         }
@@ -125,16 +164,21 @@ object MatchDetector {
 
         for (i in groups.indices) {
             if (visited[i]) continue
-            var combinedPositions = groups[i].positions.toMutableSet()
+            val combinedPositions = groups[i].positions.toMutableSet()
             var combinedSpecial   = groups[i].specialEffect
-            var combinedPivot     = groups[i].pivot
+            val combinedPivot     = groups[i].pivot
 
             for (j in (i + 1) until groups.size) {
                 if (!visited[j] && combinedPositions.intersect(groups[j].positions).isNotEmpty()) {
                     combinedPositions.addAll(groups[j].positions)
                     visited[j] = true
-                    // L/T shape → BOMB if merging two runs
-                    if (combinedSpecial == SpecialEffect.NONE || combinedSpecial == SpecialEffect.LINE_H || combinedSpecial == SpecialEffect.LINE_V) {
+                    // Two runs crossing is an L or a T, which is worth a bomb — but an
+                    // Electro (5-in-a-row) or a Hunter (2×2) already outranks a bomb and
+                    // must not be demoted by a crossing three.
+                    if (combinedSpecial == SpecialEffect.NONE ||
+                        combinedSpecial == SpecialEffect.LINE_H ||
+                        combinedSpecial == SpecialEffect.LINE_V
+                    ) {
                         combinedSpecial = SpecialEffect.BOMB
                     }
                 }

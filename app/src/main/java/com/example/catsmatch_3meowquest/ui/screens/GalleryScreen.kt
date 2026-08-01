@@ -1,5 +1,9 @@
 package com.example.catsmatch_3meowquest.ui.screens
 
+import com.example.catsmatch_3meowquest.ui.safeAreaPadding
+
+import com.example.catsmatch_3meowquest.data.LanguageManager
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,11 +48,11 @@ private data class CatCard(
 )
 
 private val allCats = listOf(
-    CatCard("🐱", "Рыжий",     "Позитивный и энергичный!", "Рыжие коты приносят радость и богатство.", TileType.GINGER),
-    CatCard("🤍", "Белый",     "Игривый и хитрый!",       "Белые коты обожают подмигивать.", TileType.WHITE),
-    CatCard("🖤", "Чёрный",    "Хитрый и загадочный!",     "Чёрные коты — символ удачи!", TileType.BLACK),
-    CatCard("🩶", "Серый",     "Любопытный и удивлённый!","Любит исследовать коробки.", TileType.GRAY),
-    CatCard("🐯", "Полосатый", "Весёлый и озорной!",      "Маленький домашний тигрёнок.", TileType.TABBY),
+    CatCard("🐱", LanguageManager.get("gal.ginger", "Рыжий"),     LanguageManager.get("gal.ginger_trait", "Позитивный и энергичный!"), LanguageManager.get("gal.ginger_fact", "Рыжие коты приносят радость и богатство."), TileType.GINGER),
+    CatCard("🤍", LanguageManager.get("gal.white", "Белый"),     LanguageManager.get("gal.white_trait", "Игривый и хитрый!"),       LanguageManager.get("gal.white_fact", "Белые коты обожают подмигивать."), TileType.WHITE),
+    CatCard("🖤", LanguageManager.get("gal.black", "Чёрный"),    LanguageManager.get("gal.black_trait", "Хитрый и загадочный!"),     LanguageManager.get("gal.black_fact", "Чёрные коты — символ удачи!"), TileType.BLACK),
+    CatCard("🩶", LanguageManager.get("gal.grey", "Серый"),     LanguageManager.get("gal.grey_trait", "Любопытный и удивлённый!"),LanguageManager.get("gal.grey_fact", "Любит исследовать коробки."), TileType.GRAY),
+    CatCard("🐯", LanguageManager.get("gal.tabby", "Полосатый"), LanguageManager.get("gal.tabby_trait", "Весёлый и озорной!"),      LanguageManager.get("gal.tabby_fact", "Маленький домашний тигрёнок."), TileType.TABBY),
 )
 
 @Composable
@@ -57,6 +61,7 @@ fun GalleryScreen(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(BackgroundDeep)
+            .safeAreaPadding()
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

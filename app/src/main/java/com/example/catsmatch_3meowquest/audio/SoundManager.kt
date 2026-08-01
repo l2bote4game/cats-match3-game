@@ -24,7 +24,7 @@ object SoundManager {
 
         if (pool == null) {
             pool = SoundPool.Builder()
-                .setMaxStreams(8)
+                .setMaxStreams(12)
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_GAME)
@@ -34,6 +34,18 @@ object SoundManager {
                 .build()
 
             loadSafe("match", context, R.raw.sfx_match)
+            // One voice per super cat, so the player hears which power fired even
+            // when the screen is full of confetti.
+            loadSafe("bomb", context, R.raw.sfx_bomb)
+            loadSafe("rainbow", context, R.raw.sfx_rainbow)
+            loadSafe("line", context, R.raw.sfx_line)
+            loadSafe("combo", context, R.raw.sfx_combo)
+            loadSafe("click", context, R.raw.sfx_click)
+            loadSafe("swap", context, R.raw.sfx_swap)
+            loadSafe("booster", context, R.raw.sfx_booster)
+            loadSafe("land", context, R.raw.sfx_land)
+            loadSafe("win", context, R.raw.sfx_win)
+            loadSafe("lose", context, R.raw.sfx_lose)
         }
     }
 

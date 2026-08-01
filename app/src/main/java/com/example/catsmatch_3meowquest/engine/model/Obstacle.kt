@@ -10,12 +10,12 @@ package com.example.catsmatch_3meowquest.engine.model
  */
 enum class Obstacle {
     NONE,
-    CARDBOARD_BOX,
-    ICE,
-    SCARY_CUCUMBER,
-    ROOMBA,
-    CHATTY_PARROT,
-    DOG,
-    YARN_BALL,
-    COBWEB,
+    CARDBOARD_BOX,   // 3 HP stages (ribbon, closed, open)
+    ICE,             // free cat by match-3 or booster
+    SCARY_CUCUMBER,  // spooks 4 adjacent cats for 2 turns
+    ROOMBA,          // moves 1 cell per turn
+    CHATTY_PARROT,   // 2 HP, shuffles 4 adjacent cells
+    DOG,             // timer to steal booster
+    YARN_BALL,       // yarn ball
+    COBWEB,          // cobweb
 }

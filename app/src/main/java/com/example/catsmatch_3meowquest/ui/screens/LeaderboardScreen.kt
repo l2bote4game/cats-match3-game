@@ -1,5 +1,7 @@
 package com.example.catsmatch_3meowquest.ui.screens
 
+import com.example.catsmatch_3meowquest.ui.safeAreaPadding
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,17 +51,13 @@ private val mockScores = listOf(
 @Composable
 fun LeaderboardScreen(onBack: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize()) {
-        Image(
-            painter = painterResource(id = R.drawable.bg_cozy),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-        )
+        SceneBackground(Location.WINTER_NIGHT, modifier = Modifier.fillMaxSize())
         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .safeAreaPadding()
                 .padding(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

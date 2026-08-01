@@ -19,6 +19,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         UserPreferences.init(this)
+        com.example.catsmatch_3meowquest.data.LivesManager.init(this)
         SoundManager.init(this)
         VibrationManager.init(this)
         MusicManager.init(this)
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.example.catsmatch_3meowquest.data.LivesManager.updateLivesFromStorage()
         MusicManager.resume()
     }
 

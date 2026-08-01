@@ -1,5 +1,9 @@
 package com.example.catsmatch_3meowquest.ui.screens
 
+import com.example.catsmatch_3meowquest.ui.safeAreaPadding
+
+import com.example.catsmatch_3meowquest.ui.safeTopPadding
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +26,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,18 +58,13 @@ fun SettingsScreen(onBack: () -> Unit) {
     val currentLang by LanguageManager.currentLanguage.collectAsState()
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Image(
-            painter = painterResource(id = R.drawable.bg_cozy),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-        )
+        SceneBackground(Location.AURORA_PEAKS, modifier = Modifier.fillMaxSize())
         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
+                .safeAreaPadding()
                 .padding(start = 16.dp, end = 16.dp, top = 36.dp, bottom = 16.dp),
         ) {
             // Prominent 🏠 МЕНЮ Button Header
@@ -186,6 +188,33 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            // DEVELOPER MODE BUTTON IN SETTINGS
+            var showDevCheatModal by remember { androidx.compose.runtime.mutableStateOf(false) }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF00E676))
+                    .border(2.dp, Color.White, RoundedCornerShape(18.dp))
+                    .clickable { showDevCheatModal = true }
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("⚙️", fontSize = 18.sp)
+                    Text(LanguageManager.get("settings.dev_mode", "РЕЖИМ РАЗРАБОТЧИКА (ЧИТЫ И ТЕСТЫ)"), fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color.Black)
+                }
+            }
+
+            if (showDevCheatModal) {
+                com.example.catsmatch_3meowquest.ui.components.DevCheatDialog(
+                    onDismiss = { showDevCheatModal = false }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
             // Footer
             Column(
                 modifier = Modifier
@@ -194,9 +223,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                     .background(BackgroundSurface.copy(alpha = 0.85f))
                     .padding(18.dp),
             ) {
-                Text("App Version: 1.0", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                Text("App Version: 1.0 (Dev Mode Enabled)", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
                 Spacer(modifier = Modifier.height(6.dp))
-                Text("Made with 🐾 love", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                Text("Made with 🐾 love for testing", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
             }
         }
     }

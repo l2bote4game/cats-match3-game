@@ -1,5 +1,9 @@
 package com.example.catsmatch_3meowquest.ui.screens
 
+import com.example.catsmatch_3meowquest.ui.safeAreaPadding
+
+import com.example.catsmatch_3meowquest.ui.safeTopPadding
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +71,11 @@ fun MapScreen(
     val currentLang by LanguageManager.currentLanguage.collectAsState()
     val progressVersion by com.example.catsmatch_3meowquest.data.UserPreferences.progressVersion.collectAsState()
     val unlockedLevel = com.example.catsmatch_3meowquest.data.UserPreferences.getUnlockedLevel()
+    val lives by com.example.catsmatch_3meowquest.data.LivesManager.lives.collectAsState()
+    val coins by com.example.catsmatch_3meowquest.data.ShelterRepository.coins.collectAsState()
+
+    var selectedLevelForPreview by remember { mutableStateOf<Int?>(null) }
+    var showShopModal by remember { mutableStateOf(false) }
 
     val levels = androidx.compose.runtime.remember(progressVersion, currentLang) {
         (1..50).map { id ->
@@ -71,7 +83,7 @@ fun MapScreen(
             val goalText = when (val g = cfg.goal) {
                 is LevelGoal.ReachScore -> "${g.targetScore} ${LanguageManager.get("pts")}"
                 is LevelGoal.CollectTiles -> "${g.count} ${LanguageManager.get("cats_goal")}"
-                LevelGoal.ClearObstacles -> LanguageManager.get("clear_boxes")
+                is LevelGoal.ClearObstacles -> "${g.count} ${LanguageManager.get("clear_boxes")}"
             }
             val worldKey = when (cfg.worldName) {
                 "🏡 Уютный Дом" -> "world_1"
@@ -91,18 +103,13 @@ fun MapScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Image(
-            painter = painterResource(id = R.drawable.bg_cozy),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-        )
+        SceneBackground(Location.CAT_GARDEN, modifier = Modifier.fillMaxSize())
         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
+                .safeAreaPadding()
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             // ─── Prominent Top Bar ─────────────────────────────────────────────
@@ -140,15 +147,29 @@ fun MapScreen(
                     }
                 }
 
-                // Title Banner
-                Text(
-                    text = LanguageManager.get("map_title"),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        brush = Brush.linearGradient(listOf(NeonGold, NeonGreen)),
-                        fontWeight = FontWeight.Black,
-                        fontSize = 22.sp,
-                    ),
-                )
+                // Hearts / Coins Pill Button
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF281944).copy(alpha = 0.9f))
+                            .border(1.5.dp, NeonGold, RoundedCornerShape(20.dp))
+                            .clickable { showShopModal = true }
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "❤️ $lives/5  🪙 $coins",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = Color.White
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -187,10 +208,35 @@ fun MapScreen(
 
                     items(worldLevels.size) { index ->
                         val node = worldLevels[index]
-                        CompactLevelCard(level = node, onClick = { onLevelClick(node.id) })
+                        CompactLevelCard(
+                            level = node,
+                            onClick = { selectedLevelForPreview = node.id }
+                        )
                     }
                 }
             }
+        }
+
+        // Render Modals
+        selectedLevelForPreview?.let { lvlId ->
+            com.example.catsmatch_3meowquest.ui.components.LevelPreviewModal(
+                levelId = lvlId,
+                onStartGame = {
+                    selectedLevelForPreview = null
+                    onLevelClick(lvlId)
+                },
+                onDismiss = { selectedLevelForPreview = null },
+                onOpenShop = {
+                    selectedLevelForPreview = null
+                    showShopModal = true
+                }
+            )
+        }
+
+        if (showShopModal) {
+            com.example.catsmatch_3meowquest.ui.components.ShopModal(
+                onDismiss = { showShopModal = false }
+            )
         }
     }
 }
