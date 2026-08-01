@@ -28,7 +28,7 @@ fun MainNavigation() {
                 is Screen.Menu -> NavEntry(key) {
                     MenuScreen(
                         onPlayClick        = { backStack.add(Screen.Map) },
-                        onShelterClick     = { backStack.add(Screen.Shelter) },
+                        onShelterClick     = { backStack.add(Screen.Town) },
                         onGalleryClick     = { backStack.add(Screen.Gallery) },
                         onLeaderboardClick = { backStack.add(Screen.Leaderboard) },
                         onSettingsClick    = { backStack.add(Screen.Settings) },

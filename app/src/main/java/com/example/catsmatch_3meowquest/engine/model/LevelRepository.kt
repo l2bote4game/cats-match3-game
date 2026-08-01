@@ -30,20 +30,26 @@ object LevelRepository {
         val catPool = if (lvl <= 4) TileType.playable.take(4) else TileType.playable.take(5)
 
         val goal: LevelGoal = when (lvl % 3) {
-            1 -> LevelGoal.ReachScore(targetScore)
+            1 -> LevelGoal.ClearObstacles
             2 -> LevelGoal.CollectTiles(catPool.random(), count = 12 + lvl * 2)
             else -> LevelGoal.ReachScore(targetScore + 300)
         }
 
-        val mask: Array<BooleanArray>? = null
+        val obstacles = mutableMapOf<Position, Obstacle>()
+        obstacles[Position(1, 1)] = Obstacle.CARDBOARD_BOX
+        obstacles[Position(1, 4)] = Obstacle.CARDBOARD_BOX
+        obstacles[Position(4, 1)] = Obstacle.SCARY_CUCUMBER
+        obstacles[Position(4, 4)] = Obstacle.ROOMBA
+        obstacles[Position(2, 2)] = Obstacle.ICE
+        obstacles[Position(3, 3)] = Obstacle.DOG
 
         return LevelConfig(
-            levelNumber  = lvl,
-            worldName    = "🏡 Уютный Дом",
-            movesAllowed = moves,
-            goal         = goal,
-            catPool      = catPool,
-            boardMask    = mask,
+            levelNumber      = lvl,
+            worldName        = "🏡 Уютный Дом",
+            movesAllowed     = moves,
+            goal             = goal,
+            catPool          = catPool,
+            initialObstacles = obstacles,
         )
     }
 
