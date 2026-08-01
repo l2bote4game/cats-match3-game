@@ -59,7 +59,7 @@ object LevelRepository {
         for (i in 0 until boxCount) {
             val r = (1..4).random()
             val c = (1..4).random()
-            obstacles[Position(r, c)] = Obstacle.WOODEN_BOX
+            obstacles[Position(r, c)] = Obstacle.CARDBOARD_BOX
         }
         for (i in 0 until iceCount) {
             val r = (0..5).random()
@@ -120,7 +120,7 @@ object LevelRepository {
         for (r in 0..5) {
             for (c in 0..5) {
                 if (r == 2 || c == 2) {
-                    val obs = listOf(Obstacle.WOODEN_BOX, Obstacle.ICE, Obstacle.COBWEB).random()
+                    val obs = listOf(Obstacle.CARDBOARD_BOX, Obstacle.ICE, Obstacle.COBWEB).random()
                     obstacles[Position(r, c)] = obs
                 }
             }

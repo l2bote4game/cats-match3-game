@@ -19,5 +19,9 @@ data class Tile(
     val type: TileType,
     val special: SpecialEffect   = SpecialEffect.NONE,
     val obstacle: Obstacle       = Obstacle.NONE,
+    val obstacleHp: Int          = if (obstacle == Obstacle.CARDBOARD_BOX) 3 else 1,
+    val isScared: Boolean        = false,
+    val scaredTurns: Int         = 0,
+    val turnTimer: Int           = 0,
     val fallDistance: Int        = 0,
 )

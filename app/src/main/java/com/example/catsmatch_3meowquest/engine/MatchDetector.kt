@@ -60,6 +60,19 @@ object MatchDetector {
             }
         }
 
+        // 2x2 square matches (Hunter Cat creation)
+        for (r in 0 until rows - 1) {
+            for (c in 0 until cols - 1) {
+                val type = grid[r][c]?.type ?: continue
+                if (grid[r][c + 1]?.type == type &&
+                    grid[r + 1][c]?.type == type &&
+                    grid[r + 1][c + 1]?.type == type) {
+                    val positions = setOf(Position(r, c), Position(r, c + 1), Position(r + 1, c), Position(r + 1, c + 1))
+                    groups.add(MatchGroup(positions, SpecialEffect.HUNTER, Position(r, c)))
+                }
+            }
+        }
+
         return mergeGroups(groups)
     }
 
@@ -96,7 +109,7 @@ object MatchDetector {
     }
 
     private fun specialForRun(len: Int, horizontal: Boolean): SpecialEffect = when {
-        len >= 5 -> SpecialEffect.RAINBOW
+        len >= 5 -> SpecialEffect.ELECTRO
         len == 4 -> if (horizontal) SpecialEffect.LINE_H else SpecialEffect.LINE_V
         else     -> SpecialEffect.NONE
     }

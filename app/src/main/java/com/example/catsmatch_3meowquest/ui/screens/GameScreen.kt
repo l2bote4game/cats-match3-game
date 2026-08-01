@@ -460,23 +460,39 @@ private fun GameHud(
 
 @Composable
 private fun rememberCatBitmapCache(): Map<Any, ImageBitmap> {
-    val ginger  = ImageBitmap.imageResource(R.drawable.cat_ginger)
-    val white   = ImageBitmap.imageResource(R.drawable.cat_white)
-    val black   = ImageBitmap.imageResource(R.drawable.cat_black)
-    val gray    = ImageBitmap.imageResource(R.drawable.cat_gray)
-    val tabby   = ImageBitmap.imageResource(R.drawable.cat_tabby)
-    val rainbow = ImageBitmap.imageResource(R.drawable.cat_rainbow)
-    val bomb    = ImageBitmap.imageResource(R.drawable.cat_bomb)
+    val ginger    = ImageBitmap.imageResource(R.drawable.cat_ginger)
+    val white     = ImageBitmap.imageResource(R.drawable.cat_white)
+    val black     = ImageBitmap.imageResource(R.drawable.cat_black)
+    val gray      = ImageBitmap.imageResource(R.drawable.cat_gray)
+    val tabby     = ImageBitmap.imageResource(R.drawable.cat_tabby)
+    val bomb      = ImageBitmap.imageResource(R.drawable.cat_bomb)
+    val electro   = ImageBitmap.imageResource(R.drawable.cat_electro)
+    val hunter    = ImageBitmap.imageResource(R.drawable.cat_hunter)
+    val box3      = ImageBitmap.imageResource(R.drawable.box_3hp)
+    val box2      = ImageBitmap.imageResource(R.drawable.box_2hp)
+    val box1      = ImageBitmap.imageResource(R.drawable.box_1hp)
+    val cucumber  = ImageBitmap.imageResource(R.drawable.obs_cucumber)
+    val roomba    = ImageBitmap.imageResource(R.drawable.obs_roomba)
+    val parrot    = ImageBitmap.imageResource(R.drawable.obs_parrot)
+    val dog       = ImageBitmap.imageResource(R.drawable.obs_dog)
 
-    return remember(ginger, white, black, gray, tabby, rainbow, bomb) {
+    return remember(ginger, white, black, gray, tabby, bomb, electro, hunter, box3, box2, box1, cucumber, roomba, parrot, dog) {
         mapOf(
             TileType.GINGER to ginger,
             TileType.WHITE  to white,
             TileType.BLACK  to black,
             TileType.GRAY   to gray,
             TileType.TABBY  to tabby,
-            SpecialEffect.RAINBOW to rainbow,
             SpecialEffect.BOMB    to bomb,
+            SpecialEffect.ELECTRO to electro,
+            SpecialEffect.HUNTER  to hunter,
+            "BOX_3" to box3,
+            "BOX_2" to box2,
+            "BOX_1" to box1,
+            Obstacle.SCARY_CUCUMBER to cucumber,
+            Obstacle.ROOMBA         to roomba,
+            Obstacle.CHATTY_PARROT  to parrot,
+            Obstacle.DOG            to dog,
         )
     }
 }
@@ -602,11 +618,11 @@ fun GameBoardCanvas(
                     val left = c * (cellW + gap) + shakeX
                     val top = r * (cellH + gap)
 
-                    // 1. Draw Cell Background Tile
+                    // 1. Draw Cell Background Tile (Crisp Blue Card Tile)
                     val bgColor = when {
                         isTileInvalid -> Color(0x99FF1744)
                         isSelected    -> Color(0x55FFD700)
-                        else          -> Color(0x35FFFFFF)
+                        else          -> BoardTileBg
                     }
                     drawRoundRect(
                         color = bgColor,
@@ -638,7 +654,8 @@ fun GameBoardCanvas(
                     if (tile != null) {
                         val animY = tileAnimMap[tile.id]?.value ?: 0f
                         val bmp = when (tile.special) {
-                            SpecialEffect.RAINBOW -> bitmapCache[SpecialEffect.RAINBOW]
+                            SpecialEffect.ELECTRO -> bitmapCache[SpecialEffect.ELECTRO]
+                            SpecialEffect.HUNTER  -> bitmapCache[SpecialEffect.HUNTER]
                             SpecialEffect.BOMB    -> bitmapCache[SpecialEffect.BOMB]
                             else -> bitmapCache[tile.type]
                         }
@@ -656,20 +673,41 @@ fun GameBoardCanvas(
                             )
                         }
 
-                        // 4. Obstacle Overlays
+                        // 4. Obstacle Overlays & Textures
                         if (tile.obstacle != Obstacle.NONE) {
-                            val obsColor = when (tile.obstacle) {
-                                Obstacle.WOODEN_BOX -> Color(0xFF8D6E63)
-                                Obstacle.ICE        -> Color(0x99E0F7FA)
-                                Obstacle.YARN_BALL  -> Color(0x88FF80AB)
-                                Obstacle.COBWEB     -> Color(0x55FFFFFF)
+                            val obsBmp = when (tile.obstacle) {
+                                Obstacle.CARDBOARD_BOX -> when (tile.obstacleHp) {
+                                    3 -> bitmapCache["BOX_3"]
+                                    2 -> bitmapCache["BOX_2"]
+                                    else -> bitmapCache["BOX_1"]
+                                }
+                                Obstacle.SCARY_CUCUMBER -> bitmapCache[Obstacle.SCARY_CUCUMBER]
+                                Obstacle.ROOMBA         -> bitmapCache[Obstacle.ROOMBA]
+                                Obstacle.CHATTY_PARROT  -> bitmapCache[Obstacle.CHATTY_PARROT]
+                                Obstacle.DOG            -> bitmapCache[Obstacle.DOG]
+                                else -> null
                             }
-                            drawRoundRect(
-                                color = obsColor,
-                                topLeft = Offset(left, top),
-                                size = Size(cellW, cellH),
-                                cornerRadius = cornerRadius,
-                            )
+
+                            if (obsBmp != null) {
+                                drawImage(
+                                    image = obsBmp,
+                                    dstOffset = IntOffset(left.toInt(), top.toInt()),
+                                    dstSize = IntSize(cellW.toInt(), cellH.toInt()),
+                                )
+                            } else {
+                                val obsColor = when (tile.obstacle) {
+                                    Obstacle.ICE       -> Color(0x99E0F7FA)
+                                    Obstacle.YARN_BALL -> Color(0x88FF80AB)
+                                    Obstacle.COBWEB    -> Color(0x55FFFFFF)
+                                    else -> Color(0x888D6E63)
+                                }
+                                drawRoundRect(
+                                    color = obsColor,
+                                    topLeft = Offset(left, top),
+                                    size = Size(cellW, cellH),
+                                    cornerRadius = cornerRadius,
+                                )
+                            }
                         }
                     }
                 }

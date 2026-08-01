@@ -10,8 +10,12 @@ package com.example.catsmatch_3meowquest.engine.model
  */
 enum class Obstacle {
     NONE,
-    WOODEN_BOX,
+    CARDBOARD_BOX,
     ICE,
+    SCARY_CUCUMBER,
+    ROOMBA,
+    CHATTY_PARROT,
+    DOG,
     YARN_BALL,
     COBWEB,
 }

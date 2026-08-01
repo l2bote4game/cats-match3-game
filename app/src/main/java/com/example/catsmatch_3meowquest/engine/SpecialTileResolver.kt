@@ -54,12 +54,39 @@ object SpecialTileResolver {
                     }
                     result
                 }
-                SpecialEffect.RAINBOW -> {
+                SpecialEffect.ELECTRO -> {
                     val targetType = swapTarget ?: tile.type
                     val result = mutableSetOf<Position>()
+                    val matching = mutableListOf<Position>()
                     for (r in 0 until rows) for (c in 0 until cols) {
-                        if (grid[r][c]?.type == targetType) result.add(Position(r, c))
+                        if (grid[r][c]?.type == targetType || grid[r][c]?.special != SpecialEffect.NONE) {
+                            matching.add(Position(r, c))
+                        }
                     }
+                    result.addAll(matching.shuffled().take(9))
+                    result.add(pos)
+                    result
+                }
+                SpecialEffect.HUNTER -> {
+                    val result = mutableSetOf<Position>()
+                    var target: Position? = null
+                    // Find an obstacle position if available
+                    for (r in 0 until rows) {
+                        for (c in 0 until cols) {
+                            if (grid[r][c]?.obstacle != com.example.catsmatch_3meowquest.engine.model.Obstacle.NONE) {
+                                target = Position(r, c)
+                                break
+                            }
+                        }
+                        if (target != null) break
+                    }
+                    if (target != null) result.add(target) else {
+                        // Random position fallback
+                        val randomR = (0 until rows).random()
+                        val randomC = (0 until cols).random()
+                        result.add(Position(randomR, randomC))
+                    }
+                    result.add(pos)
                     result
                 }
                 SpecialEffect.NONE -> emptySet()
@@ -92,13 +119,13 @@ object SpecialTileResolver {
         val specials = listOf(tileA.special, tileB.special)
 
         val comboResult = when {
-            // Rainbow + Rainbow → destroy entire board
-            specials.count { it == SpecialEffect.RAINBOW } == 2 -> {
+            // Electro + Electro → destroy entire board
+            specials.count { it == SpecialEffect.ELECTRO } == 2 -> {
                 (0 until rows).flatMap { r -> (0 until cols).map { c -> Position(r, c) } }.toSet()
             }
-            // Rainbow + Line → clear every row/col of the target type
-            SpecialEffect.RAINBOW in specials && (SpecialEffect.LINE_H in specials || SpecialEffect.LINE_V in specials) -> {
-                val targetType = if (tileA.special == SpecialEffect.RAINBOW) tileB.type else tileA.type
+            // Electro + Line → clear every row/col of the target type
+            SpecialEffect.ELECTRO in specials && (SpecialEffect.LINE_H in specials || SpecialEffect.LINE_V in specials) -> {
+                val targetType = if (tileA.special == SpecialEffect.ELECTRO) tileB.type else tileA.type
                 val allOfType  = mutableSetOf<Position>()
                 for (r in 0 until rows) for (c in 0 until cols) {
                     if (grid[r][c]?.type == targetType) {
@@ -109,9 +136,9 @@ object SpecialTileResolver {
                 }
                 allOfType
             }
-            // Rainbow + Bomb → turn all tiles of type into 3x3 explosions
-            SpecialEffect.RAINBOW in specials && SpecialEffect.BOMB in specials -> {
-                val targetType = if (tileA.special == SpecialEffect.RAINBOW) tileB.type else tileA.type
+            // Electro + Bomb → turn all tiles of type into 3x3 explosions
+            SpecialEffect.ELECTRO in specials && SpecialEffect.BOMB in specials -> {
+                val targetType = if (tileA.special == SpecialEffect.ELECTRO) tileB.type else tileA.type
                 val result = mutableSetOf<Position>()
                 for (r in 0 until rows) for (c in 0 until cols) {
                     if (grid[r][c]?.type == targetType) {
@@ -124,9 +151,9 @@ object SpecialTileResolver {
                 }
                 result
             }
-            // Rainbow + Regular Tile -> destroy all of that type
-            SpecialEffect.RAINBOW in specials -> {
-                val targetType = if (tileA.special == SpecialEffect.RAINBOW) tileB.type else tileA.type
+            // Electro + Regular Tile -> destroy all of that type
+            SpecialEffect.ELECTRO in specials -> {
+                val targetType = if (tileA.special == SpecialEffect.ELECTRO) tileB.type else tileA.type
                 val result = mutableSetOf<Position>()
                 result.add(a)
                 result.add(b)
