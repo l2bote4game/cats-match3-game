@@ -1,8 +1,30 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
 }
+
+/**
+ * Release signing credentials live in keystore.properties, which is git-ignored.
+ * Create it next to this file (or at the project root) with:
+ *
+ *   storeFile=../release.keystore
+ *   storePassword=...
+ *   keyAlias=...
+ *   keyPassword=...
+ *
+ * When the file is absent the release build simply stays unsigned, so a clone of the
+ * repo still builds without anyone's secrets.
+ */
+val keystoreProps = Properties().apply {
+    listOf(
+        rootProject.file("keystore.properties"),
+        project.file("keystore.properties"),
+    ).firstOrNull { it.exists() }?.inputStream()?.use { load(it) }
+}
+val hasSigning = keystoreProps.getProperty("storeFile") != null
 
 android {
     namespace = "com.example.catsmatch_3meowquest"
@@ -16,11 +38,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasSigning) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (hasSigning) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

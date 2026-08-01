@@ -15,3 +15,6 @@
 local.properties
 *.apk
 demo.apk
+
+# release signing credentials
+keystore.properties

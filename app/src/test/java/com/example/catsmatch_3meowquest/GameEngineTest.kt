@@ -4,6 +4,7 @@ import com.example.catsmatch_3meowquest.engine.BoardGenerator
 import com.example.catsmatch_3meowquest.engine.GravityProcessor
 import com.example.catsmatch_3meowquest.engine.MatchDetector
 import com.example.catsmatch_3meowquest.engine.SpecialTileResolver
+import com.example.catsmatch_3meowquest.engine.model.Obstacle
 import com.example.catsmatch_3meowquest.engine.model.Position
 import com.example.catsmatch_3meowquest.engine.model.SpecialEffect
 import com.example.catsmatch_3meowquest.engine.model.Tile
@@ -76,12 +77,12 @@ class MatchDetectorTest {
     }
 
     @Test
-    fun `5 in a row creates RAINBOW special`() {
+    fun `5 in a row creates ELECTRO special`() {
         val grid = emptyGrid()
         for (c in 0..4) grid[3][c] = tile(TileType.WHITE)
         val matches = MatchDetector.findMatches(grid)
-        assertTrue("Should create RAINBOW for 5 in a row",
-            matches.any { it.specialEffect == SpecialEffect.RAINBOW })
+        assertTrue("Should create ELECTRO for 5 in a row",
+            matches.any { it.specialEffect == SpecialEffect.ELECTRO })
     }
 
     @Test
@@ -113,6 +114,11 @@ class SpecialTileResolverTest {
     private fun buildGrid(rows: Int = 8, cols: Int = 8): Array<Array<Tile?>> =
         Array(rows) { arrayOfNulls(cols) }
 
+    private fun emptyGrid(rows: Int = 8, cols: Int = 8): Array<Array<Tile?>> =
+        Array(rows) { arrayOfNulls(cols) }
+
+    private fun tile(type: TileType) = Tile(type = type)
+
     @Test
     fun `BOMB destroys 3x3 area`() {
         val grid = buildGrid()
@@ -142,22 +148,66 @@ class SpecialTileResolverTest {
     }
 
     @Test
-    fun `RAINBOW destroys all tiles of target type`() {
+    fun `ELECTRO strikes nine targets including the worst obstacle`() {
         val grid = buildGrid()
-        grid[0][0] = Tile(type = TileType.GINGER, special = SpecialEffect.RAINBOW)
-        // Scatter 5 GINGER tiles
-        grid[1][1] = Tile(type = TileType.GINGER)
-        grid[2][2] = Tile(type = TileType.GINGER)
-        grid[3][3] = Tile(type = TileType.GINGER)
-        grid[4][4] = Tile(type = TileType.GINGER)
-        grid[5][5] = Tile(type = TileType.GINGER)
-        // Add some NON-GINGER
-        grid[6][6] = Tile(type = TileType.BLACK)
+        grid[0][0] = Tile(type = TileType.GINGER, special = SpecialEffect.ELECTRO)
+        grid[6][6] = Tile(type = TileType.BLACK, obstacle = Obstacle.CARDBOARD_BOX, obstacleHp = 3)
         val destroyed = SpecialTileResolver.resolve(grid, setOf(Position(0, 0)))
-        // Should destroy rainbow itself + 5 ginger = 6, NOT the black one
-        assertTrue("Rainbow should destroy all GINGER", destroyed.contains(Position(1, 1)))
-        assertFalse("Rainbow should NOT destroy BLACK", destroyed.contains(Position(6, 6)))
+        assertTrue("Electro should go after the box first", destroyed.contains(Position(6, 6)))
+        assertTrue("Electro should hit several cells", destroyed.size >= 6)
     }
+
+    @Test
+    fun `a cascade never spends a super cat`() {
+        // Three matching cats in a row, but the middle one is a bomb the player earned.
+        val grid = emptyGrid()
+        grid[0][0] = tile(TileType.GINGER)
+        grid[0][1] = Tile(type = TileType.GINGER, special = SpecialEffect.BOMB)
+        grid[0][2] = tile(TileType.GINGER)
+
+        assertTrue(
+            "The player's own move still sees the run",
+            MatchDetector.findMatches(grid, includeSpecials = true).isNotEmpty(),
+        )
+        assertTrue(
+            "A cascade must not be able to swallow the bomb cat",
+            MatchDetector.findMatches(grid, includeSpecials = false).isEmpty(),
+        )
+    }
+
+    @Test
+    fun `a solid prop has no colour and cannot be matched`() {
+        val grid = emptyGrid()
+        for (c in 0..2) grid[1][c] = tile(TileType.WHITE)
+        grid[1][1] = grid[1][1]!!.copy(obstacle = Obstacle.CARDBOARD_BOX, obstacleHp = 3)
+        assertTrue(
+            "A box breaks the run, it does not join it",
+            MatchDetector.findMatches(grid).isEmpty(),
+        )
+    }
+
+    @Test
+    fun `an iced cat still counts towards its own match`() {
+        val grid = emptyGrid()
+        for (c in 0..2) grid[1][c] = tile(TileType.WHITE)
+        grid[1][1] = grid[1][1]!!.copy(obstacle = Obstacle.ICE, obstacleHp = 2)
+        assertTrue(
+            "Matching the cat inside the ice is how you melt it",
+            MatchDetector.findMatches(grid).isNotEmpty(),
+        )
+    }
+
+    @Test
+    fun `a frightened cat hides its colour`() {
+        val grid = emptyGrid()
+        for (c in 0..2) grid[1][c] = tile(TileType.WHITE)
+        grid[1][1] = grid[1][1]!!.copy(isScared = true, scaredTurns = 2)
+        assertTrue(
+            "A cat hiding from a cucumber cannot be matched",
+            MatchDetector.findMatches(grid).isEmpty(),
+        )
+    }
+
 }
 
 class GravityProcessorTest {
